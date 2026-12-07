@@ -321,10 +321,12 @@ const validateAndClassifyImportRows = async (rawRows) => {
 
   rawRows.forEach((raw, idx) => {
     const rowNumber = raw.rowNumber || idx + 1;
+    const serialNumber = normalizeText(raw.serialNumber);
     const rawDate = raw.date;
     const presenterName = normalizeText(raw.presenterName);
     const proposerName = normalizeText(raw.proposerName);
     const department = normalizeText(raw.department);
+    const attendedMembers = normalizeText(raw.attendedMembers);
     const presentationTitle = normalizeText(raw.presentationTitle);
     const abstract = raw.abstract !== null && raw.abstract !== undefined
       ? String(raw.abstract).trim()
@@ -381,10 +383,12 @@ const validateAndClassifyImportRows = async (rawRows) => {
     seenInBatch.add(dupKey);
     validRows.push({
       rowNumber,
+      serialNumber,
       date: parsedDate,
       presenterName,
       proposerName,
       department,
+      attendedMembers,
       presentationTitle,
       abstract,
       extraFields,
@@ -451,9 +455,11 @@ exports.getPresentationRecords = async (req, res, next) => {
       const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(escaped, 'i');
       query.$or = [
+        { serialNumber: regex },
         { presenterName: regex },
         { proposerName: regex },
         { department: regex },
+        { attendedMembers: regex },
         { presentationTitle: regex },
       ];
     }
@@ -478,7 +484,7 @@ exports.getPresentationRecords = async (req, res, next) => {
       }
     }
 
-    const allowedSortFields = ['date', 'presenterName', 'proposerName', 'department', 'presentationTitle', 'createdAt', 'updatedAt'];
+    const allowedSortFields = ['serialNumber', 'date', 'presenterName', 'proposerName', 'department', 'attendedMembers', 'presentationTitle', 'createdAt', 'updatedAt'];
     const safeSortBy = allowedSortFields.includes(sortBy) ? sortBy : 'date';
     const safeSortOrder = sortOrder === 'asc' ? 1 : -1;
 
@@ -486,12 +492,17 @@ exports.getPresentationRecords = async (req, res, next) => {
     const parsedLimit = Math.min(200, Math.max(1, parseInt(limit, 10) || 25));
     const skip = (parsedPage - 1) * parsedLimit;
 
+    let findQuery = PresentationRecord.find(query)
+      .sort({ [safeSortBy]: safeSortOrder, createdAt: -1 })
+      .skip(skip)
+      .limit(parsedLimit)
+      .lean();
+    if (safeSortBy === 'serialNumber') {
+      findQuery = findQuery.collation({ locale: 'en', numericOrdering: true });
+    }
+
     const [records, totalFiltered, kpis] = await Promise.all([
-      PresentationRecord.find(query)
-        .sort({ [safeSortBy]: safeSortOrder, createdAt: -1 })
-        .skip(skip)
-        .limit(parsedLimit)
-        .lean(),
+      findQuery,
       PresentationRecord.countDocuments(query),
       computeKPIs(),
     ]);
@@ -542,7 +553,7 @@ exports.getPresentationRecordById = async (req, res, next) => {
 // @access  Private (DEVELOPER only)
 exports.createPresentationRecord = async (req, res, next) => {
   try {
-    const { date, presenterName, proposerName, department, presentationTitle, abstract, extraFields } = req.body;
+    const { serialNumber, date, presenterName, proposerName, department, attendedMembers, presentationTitle, abstract, extraFields } = req.body;
 
     const parsedDate = parsePresentationDate(date);
     if (!parsedDate) {
@@ -554,18 +565,22 @@ exports.createPresentationRecord = async (req, res, next) => {
       return next(new ApiError(400, 'Presentation title is required'));
     }
 
+    const cleanSerial = normalizeText(serialNumber);
     const cleanPresenter = normalizeText(presenterName);
     const cleanProposer = normalizeText(proposerName);
     const cleanDepartment = normalizeText(department);
+    const cleanAttendedMembers = normalizeText(attendedMembers);
     const cleanAbstract = abstract !== undefined && abstract !== null ? String(abstract).trim() : '';
 
     const userMeta = buildUserMeta(req.user);
 
     const record = await PresentationRecord.create({
+      serialNumber: cleanSerial,
       date: parsedDate,
       presenterName: cleanPresenter,
       proposerName: cleanProposer,
       department: cleanDepartment,
+      attendedMembers: cleanAttendedMembers,
       presentationTitle: cleanTitle,
       abstract: cleanAbstract,
       extraFields: extraFields && typeof extraFields === 'object' ? extraFields : {},
@@ -697,10 +712,12 @@ exports.bulkImportPresentations = async (req, res, next) => {
     });
 
     const docsToInsert = analysis.validRows.map((item) => ({
+      serialNumber: item.serialNumber || '',
       date: item.date,
       presenterName: item.presenterName,
       proposerName: item.proposerName,
       department: item.department,
+      attendedMembers: item.attendedMembers || '',
       presentationTitle: item.presentationTitle,
       abstract: item.abstract,
       extraFields: item.extraFields || {},
@@ -764,16 +781,22 @@ exports.updatePresentationRecord = async (req, res, next) => {
       return next(new ApiError(404, 'Presentation record not found'));
     }
 
-    const { date, presenterName, proposerName, department, presentationTitle, abstract, extraFields } = req.body;
+    const { serialNumber, date, presenterName, proposerName, department, attendedMembers, presentationTitle, abstract, extraFields } = req.body;
 
     const previousValues = {
+      serialNumber: record.serialNumber,
       date: record.date,
       presenterName: record.presenterName,
       proposerName: record.proposerName,
       department: record.department,
+      attendedMembers: record.attendedMembers,
       presentationTitle: record.presentationTitle,
       abstract: record.abstract,
     };
+
+    if (serialNumber !== undefined) {
+      record.serialNumber = normalizeText(serialNumber);
+    }
 
     if (date !== undefined) {
       const parsedDate = parsePresentationDate(date);
@@ -801,6 +824,10 @@ exports.updatePresentationRecord = async (req, res, next) => {
 
     if (department !== undefined) {
       record.department = normalizeText(department);
+    }
+
+    if (attendedMembers !== undefined) {
+      record.attendedMembers = normalizeText(attendedMembers);
     }
 
     if (abstract !== undefined) {

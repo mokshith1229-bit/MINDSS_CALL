@@ -12,6 +12,12 @@ const userMetaSchema = new mongoose.Schema(
 
 const presentationRecordSchema = new mongoose.Schema(
   {
+    serialNumber: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
     date: {
       type: Date,
       required: [true, 'Presentation date is required'],
@@ -30,6 +36,12 @@ const presentationRecordSchema = new mongoose.Schema(
       index: true,
     },
     department: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
+    attendedMembers: {
       type: String,
       trim: true,
       default: '',

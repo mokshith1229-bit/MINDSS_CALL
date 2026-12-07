@@ -777,11 +777,21 @@ const PresentationRecords = () => {
                         textTransform: 'uppercase',
                         letterSpacing: '0.04em',
                         py: 1.5,
-                        width: 65,
+                        width: 80,
                         borderBottom: `2px solid ${BORDER_COLOR}`,
                       }}
                     >
-                      S.No.
+                      <TableSortLabel
+                        active={sortBy === 'serialNumber'}
+                        direction={sortBy === 'serialNumber' ? sortOrder : 'asc'}
+                        onClick={() => handleSort('serialNumber')}
+                        sx={{
+                          '&.Mui-active': { color: BRAND_GREEN },
+                          '& .MuiTableSortLabel-icon': { color: `${BRAND_GREEN} !important` },
+                        }}
+                      >
+                        S.No.
+                      </TableSortLabel>
                     </TableCell>
 
                     <TableCell
@@ -897,6 +907,32 @@ const PresentationRecords = () => {
                         textTransform: 'uppercase',
                         letterSpacing: '0.04em',
                         py: 1.5,
+                        minWidth: 180,
+                        borderBottom: `2px solid ${BORDER_COLOR}`,
+                      }}
+                    >
+                      <TableSortLabel
+                        active={sortBy === 'attendedMembers'}
+                        direction={sortBy === 'attendedMembers' ? sortOrder : 'asc'}
+                        onClick={() => handleSort('attendedMembers')}
+                        sx={{
+                          '&.Mui-active': { color: BRAND_GREEN },
+                          '& .MuiTableSortLabel-icon': { color: `${BRAND_GREEN} !important` },
+                        }}
+                      >
+                        Attended Member
+                      </TableSortLabel>
+                    </TableCell>
+
+                    <TableCell
+                      sx={{
+                        bgcolor: '#F1F5F9',
+                        color: '#475569',
+                        fontWeight: 700,
+                        fontSize: '0.75rem',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        py: 1.5,
                         minWidth: 220,
                         borderBottom: `2px solid ${BORDER_COLOR}`,
                       }}
@@ -966,8 +1002,8 @@ const PresentationRecords = () => {
                 </TableHead>
 
                 <TableBody>
-                  {records.map((rec, idx) => {
-                    const serialNo = page * rowsPerPage + idx + 1;
+                  {records.map((rec) => {
+                    const serialNo = rec.serialNumber || '—';
                     const abstractText = rec.abstract?.trim() || '';
                     const isLongAbstract = abstractText.length > 90;
 
@@ -981,7 +1017,7 @@ const PresentationRecords = () => {
                         }}
                       >
                         {/* 1. S.No. */}
-                        <TableCell sx={{ color: '#64748B', fontWeight: 600, fontSize: '0.825rem', py: 1.4 }}>
+                        <TableCell sx={{ color: rec.serialNumber ? '#475569' : '#94A3B8', fontWeight: 600, fontSize: '0.825rem', py: 1.4 }}>
                           {serialNo}
                         </TableCell>
 
@@ -1003,6 +1039,11 @@ const PresentationRecords = () => {
                         {/* 5. Department */}
                         <TableCell sx={{ color: rec.department ? '#334155' : '#94A3B8', fontSize: '0.83rem', py: 1.4 }}>
                           {rec.department || '—'}
+                        </TableCell>
+
+                        {/* 6. Attended Member */}
+                        <TableCell sx={{ color: rec.attendedMembers ? '#1E293B' : '#94A3B8', fontSize: '0.83rem', fontWeight: rec.attendedMembers ? 500 : 400, py: 1.4 }}>
+                          {rec.attendedMembers || '—'}
                         </TableCell>
 
                         {/* 4. Presentation Title */}

@@ -42,10 +42,12 @@ const RecordEditDrawer = ({
   const pdfInputRef = useRef(null);
 
   const [formData, setFormData] = useState({
+    serialNumber: '',
     date: '',
     presenterName: '',
     proposerName: '',
     department: '',
+    attendedMembers: '',
     presentationTitle: '',
     abstract: '',
   });
@@ -57,19 +59,23 @@ const RecordEditDrawer = ({
     if (open) {
       if (record) {
         setFormData({
+          serialNumber: record.serialNumber || '',
           date: toDateInputValue(record.date),
           presenterName: record.presenterName || '',
           proposerName: record.proposerName || '',
           department: record.department || '',
+          attendedMembers: record.attendedMembers || '',
           presentationTitle: record.presentationTitle || '',
           abstract: record.abstract || '',
         });
       } else {
         setFormData({
+          serialNumber: '',
           date: new Date().toISOString().slice(0, 10),
           presenterName: '',
           proposerName: '',
           department: '',
+          attendedMembers: '',
           presentationTitle: '',
           abstract: '',
         });
@@ -185,6 +191,15 @@ const RecordEditDrawer = ({
           {formError && <Alert severity="error">{formError}</Alert>}
 
           <TextField
+            label="S.No."
+            fullWidth
+            size="small"
+            placeholder="e.g., 1, 2, 10"
+            value={formData.serialNumber}
+            onChange={(e) => setFormData((prev) => ({ ...prev, serialNumber: e.target.value }))}
+          />
+
+          <TextField
             label="Date *"
             type="date"
             fullWidth
@@ -219,6 +234,15 @@ const RecordEditDrawer = ({
             placeholder="e.g., Engineering, Highway Operations"
             value={formData.department}
             onChange={(e) => setFormData((prev) => ({ ...prev, department: e.target.value }))}
+          />
+
+          <TextField
+            label="Attended Member"
+            fullWidth
+            size="small"
+            placeholder="e.g., Dr. Ananya Sharma, Mr. Vikram Reddy"
+            value={formData.attendedMembers}
+            onChange={(e) => setFormData((prev) => ({ ...prev, attendedMembers: e.target.value }))}
           />
 
           <TextField

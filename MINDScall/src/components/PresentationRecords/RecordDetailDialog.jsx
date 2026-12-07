@@ -49,12 +49,28 @@ const RecordDetailDialog = ({
       <DialogContent dividers sx={{ py: 2.5 }}>
         <Stack spacing={2.5}>
           <Grid container spacing={2}>
-            <Grid item xs={12} sm={6}>
+            <Grid item xs={12} sm={4}>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                S.No.
+              </Typography>
+              <Typography variant="body1" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.25 }}>
+                {record.serialNumber || '—'}
+              </Typography>
+            </Grid>
+            <Grid item xs={12} sm={4}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Presentation Date
               </Typography>
               <Typography variant="body1" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.25 }}>
                 {formatDisplayDate(record.date)}
+              </Typography>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Department
+              </Typography>
+              <Typography variant="body1" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.25 }}>
+                {record.department || '—'}
               </Typography>
             </Grid>
             <Grid item xs={12} sm={6}>
@@ -73,12 +89,12 @@ const RecordDetailDialog = ({
                 {record.proposerName || '—'}
               </Typography>
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid item xs={12}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Department
+                Attended Member
               </Typography>
               <Typography variant="body1" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.25 }}>
-                {record.department || '—'}
+                {record.attendedMembers || '—'}
               </Typography>
             </Grid>
           </Grid>

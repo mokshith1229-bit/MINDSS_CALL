@@ -563,11 +563,13 @@ const BulkImportDialog = ({
                     <TableHead>
                       <TableRow>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', width: 65 }}>Row</TableCell>
+                        <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', width: 85 }}>S.No.</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', width: 110 }}>Status</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 115 }}>Date</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 160 }}>Presenter / Applicant</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 145 }}>Proposer Name</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 130 }}>Department</TableCell>
+                        <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 150 }}>Attended Member</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 200 }}>Presentation Title</TableCell>
                         <TableCell sx={{ bgcolor: '#F1F5F9', fontWeight: 700, fontSize: '0.75rem', minWidth: 220 }}>Abstract</TableCell>
                       </TableRow>
@@ -578,6 +580,7 @@ const BulkImportDialog = ({
                         return (
                           <TableRow key={r.rowNumber} hover>
                             <TableCell sx={{ fontSize: '0.78rem', color: '#64748B' }}>{r.rowNumber}</TableCell>
+                            <TableCell sx={{ fontSize: '0.78rem', fontWeight: 600 }}>{r.serialNumber || '—'}</TableCell>
                             <TableCell sx={{ fontSize: '0.75rem' }}>
                               {issue ? (
                                 <Tooltip title={issue.reason}>
@@ -602,6 +605,7 @@ const BulkImportDialog = ({
                             <TableCell sx={{ fontSize: '0.78rem' }}>{r.presenterName || '—'}</TableCell>
                             <TableCell sx={{ fontSize: '0.78rem' }}>{r.proposerName || '—'}</TableCell>
                             <TableCell sx={{ fontSize: '0.78rem' }}>{r.department || '—'}</TableCell>
+                            <TableCell sx={{ fontSize: '0.78rem' }}>{r.attendedMembers || '—'}</TableCell>
                             <TableCell sx={{ fontSize: '0.78rem', fontWeight: 500 }}>{r.presentationTitle || '—'}</TableCell>
                             <TableCell sx={{ fontSize: '0.78rem', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {r.abstract || '—'}

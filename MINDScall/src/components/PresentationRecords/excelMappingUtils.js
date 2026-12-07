@@ -15,15 +15,31 @@ const serialToIsoDate = (serial) => {
 };
 
 export const TARGET_FIELDS = [
+  { key: 'serialNumber', label: 'S.No.', required: false },
   { key: 'date', label: 'Date', required: true },
   { key: 'presenterName', label: 'Name of Presenter / Applicant / Proposer', required: false },
   { key: 'proposerName', label: 'Proposer Name', required: false },
   { key: 'department', label: 'Department', required: false },
+  { key: 'attendedMembers', label: 'Attended Member', required: false },
   { key: 'presentationTitle', label: 'Presentation Title', required: true },
   { key: 'abstract', label: 'Abstract', required: false },
 ];
 
 const HEADER_SYNONYMS = {
+  serialNumber: [
+    's no',
+    'sno',
+    'sl no',
+    'slno',
+    'sr no',
+    'srno',
+    'si no',
+    'serial number',
+    'serial no',
+    'serial',
+    'item no',
+    '#',
+  ],
   date: [
     'presentation date',
     'date of presentation',
@@ -60,6 +76,17 @@ const HEADER_SYNONYMS = {
     'unit',
     'team',
   ],
+  attendedMembers: [
+    'attended member',
+    'attended members',
+    'attendees',
+    'attendee',
+    'members attended',
+    'participants',
+    'participant',
+    'attended by',
+    'attended',
+  ],
   presentationTitle: [
     'presentation title',
     'title of presentation',
@@ -86,7 +113,7 @@ const HEADER_SYNONYMS = {
 const normalizeHeader = (header) =>
   String(header || '')
     .toLowerCase()
-    .replace(/[_/\\\-]+/g, ' ')
+    .replace(/[._/\\\-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -95,10 +122,12 @@ const normalizeHeader = (header) =>
  */
 export const autoMapHeaders = (headers = []) => {
   const mapping = {
+    serialNumber: '',
     date: '',
     presenterName: '',
     proposerName: '',
     department: '',
+    attendedMembers: '',
     presentationTitle: '',
     abstract: '',
   };
@@ -265,6 +294,9 @@ export const mapRowsForImport = (rawRows = [], headers = [], columnMapping = {})
 
     return {
       rowNumber: raw._excelRowNumber || idx + 2,
+      serialNumber: columnMapping.serialNumber && raw[columnMapping.serialNumber] !== undefined
+        ? String(raw[columnMapping.serialNumber]).trim()
+        : '',
       date: normalizedDateVal !== null && normalizedDateVal !== undefined ? String(normalizedDateVal).trim() : '',
       presenterName: columnMapping.presenterName && raw[columnMapping.presenterName] !== undefined
         ? String(raw[columnMapping.presenterName]).trim()
@@ -274,6 +306,9 @@ export const mapRowsForImport = (rawRows = [], headers = [], columnMapping = {})
         : '',
       department: columnMapping.department && raw[columnMapping.department] !== undefined
         ? String(raw[columnMapping.department]).trim()
+        : '',
+      attendedMembers: columnMapping.attendedMembers && raw[columnMapping.attendedMembers] !== undefined
+        ? String(raw[columnMapping.attendedMembers]).trim()
         : '',
       presentationTitle: columnMapping.presentationTitle && raw[columnMapping.presentationTitle] !== undefined
         ? String(raw[columnMapping.presentationTitle]).trim()

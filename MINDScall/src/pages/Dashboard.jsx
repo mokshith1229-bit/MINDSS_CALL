@@ -15,7 +15,7 @@ import {
   Legend, ResponsiveContainer,
 } from 'recharts';
 import DashboardCards from '../components/DashboardCards';
-import DataTable, { StatusChip, UserCell, TypeBadge } from '../components/DataTable';
+import DataTable, { UserCell, TypeBadge } from '../components/DataTable';
 import api from '../utils/api';
 import { useVisibility } from '../context/VisibilityContext';
 
@@ -49,11 +49,6 @@ const recentColumns = [
   },
   { field: 'subId', headerName: 'Title / Idea' },
   { field: 'lastUpdated', headerName: 'Date' },
-  {
-    field: 'status',
-    headerName: 'Status',
-    renderCell: (row) => <StatusChip status={row.status} />,
-  },
 ];
 
 const SectionHeader = ({ title, subtitle, action }) => (
