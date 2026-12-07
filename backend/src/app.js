@@ -30,6 +30,9 @@ const scheduleRoutes = require('./routes/admin.schedule.routes');
 const publicIdeasRoutes = require('./routes/public.ideas.routes');
 const adminPublicIdeasRoutes = require('./routes/admin.publicIdeas.routes');
 const adminRDCompletedRoutes = require('./routes/admin.rdCompleted.routes');
+const presentationRecordsRoutes = require('./routes/presentationRecords.routes');
+const publicPortalRoutes = require('./routes/public.portal.routes');
+const adminPublicPortalRoutes = require('./routes/admin.publicPortal.routes');
 
 const app = express();
 
@@ -99,12 +102,15 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/admin/forms', adminFormRoutes);
 app.use('/api/v1/admin/submissions', adminSubmissionRoutes);
 app.use('/api/v1/admin/public-ideas', adminPublicIdeasRoutes);
+app.use('/api/v1/admin/public-portal', adminPublicPortalRoutes);
 app.use('/api/v1/admin/rd-completed', adminRDCompletedRoutes);
+app.use('/api/v1/presentation-records', presentationRecordsRoutes);
 app.use('/api/v1/admin/evaluations', adminEvaluationRoutes);
 app.use('/api/v1/admin/audit-logs', adminAuditRoutes);
 app.use('/api/v1/admin/email-logs', adminEmailLogRoutes);
 app.use('/api/v1/public/forms', publicFormRoutes);
 app.use('/api/v1/public/ideas', publicIdeasRoutes);
+app.use('/api/v1/public/portal', publicPortalRoutes);
 app.use('/api/v1/public/reviews', publicSubmissionRoutes);
 app.use('/api/v1/public/evaluations', publicEvaluationRoutes);
 app.use('/api/v1/public/finance-reviews', publicFinanceRoutes);

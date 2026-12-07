@@ -107,6 +107,13 @@ const DEFAULT_FEATURES = [
     defaultRoles: ['SUPER_ADMIN', 'ADMIN', 'DEVELOPER'],
   },
   {
+    featureKey: 'module.presentation_records',
+    label: 'MINDS Records',
+    module: 'Projects',
+    type: 'module',
+    defaultRoles: ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'EVALUATOR', 'HOD', 'FINANCE', 'DEVELOPER'],
+  },
+  {
     featureKey: 'module.rd_ongoing_projects',
     label: 'R&D Ongoing Projects',
     module: 'Projects',

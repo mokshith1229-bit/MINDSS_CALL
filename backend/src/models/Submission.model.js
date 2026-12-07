@@ -52,11 +52,11 @@ const submissionSchema = new mongoose.Schema(
       status: {
         type: String,
         enum: ['Draft', 'Published', 'Unpublished'],
-        default: 'Draft',
+        default: 'Published',
       },
       publishedAt: {
         type: Date,
-        default: null,
+        default: Date.now,
       },
       publishedBy: {
         type: String,
@@ -78,6 +78,60 @@ const submissionSchema = new mongoose.Schema(
         type: Boolean,
         default: false,
       },
+    },
+    publicProjectVisibility: {
+      status: {
+        type: String,
+        enum: ['Draft', 'Published', 'Unpublished'],
+        default: 'Published',
+      },
+      publishedAt: {
+        type: Date,
+        default: Date.now,
+      },
+      publishedBy: {
+        type: String,
+        default: null,
+      },
+      customTitle: {
+        type: String,
+        default: '',
+      },
+      customDescription: {
+        type: String,
+        default: '',
+      },
+      coverImageUrl: {
+        type: String,
+        default: '',
+      },
+      featured: {
+        type: Boolean,
+        default: false,
+      },
+      showOwnerPublicly: {
+        type: Boolean,
+        default: false,
+      },
+      showActualBenefitsPublicly: {
+        type: Boolean,
+        default: false,
+      },
+      showApproachPublicly: {
+        type: Boolean,
+        default: false,
+      },
+      approvedDocuments: [
+        {
+          docId: { type: String, required: true },
+          filename: { type: String, default: '' },
+          mimetype: { type: String, default: '' },
+          size: { type: Number, default: 0 },
+          storageProvider: { type: String, default: 'local' },
+          objectKey: { type: String, default: '' },
+          url: { type: String, default: '' },
+        },
+      ],
     },
     workflow: {
       rmMasterToken: { type: String },

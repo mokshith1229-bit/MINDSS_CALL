@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Box, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText,
-  Tooltip, Divider, IconButton, Typography,
+  Tooltip, IconButton, Typography,
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -10,7 +10,6 @@ import {
   Assessment as EvaluationIcon,
   CheckCircle as ApprovalIcon,
   ChevronLeft as ChevronLeftIcon,
-  Menu as MenuIcon,
   Assessment as ReportsIcon,
   Settings as SettingsIcon,
   AccountBalance as FinanceIcon,
@@ -19,6 +18,7 @@ import {
   ManageAccounts as ManageAccountsIcon,
   Timeline as TimelineIcon,
   Lightbulb as PublicIdeasIcon,
+  CoPresent as PresentationIcon,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import logo from '../assets/logo.png';
@@ -26,7 +26,6 @@ import { authStore } from '../store/authStore';
 import { useVisibility } from '../context/VisibilityContext';
 
 const EXPANDED_WIDTH = 264;
-const COLLAPSED_WIDTH = 68;
 
 // Brand green extracted from MINDS logo
 const BRAND_GREEN = '#2E7D32';
@@ -77,6 +76,7 @@ const navSections = [
   {
     sectionLabel: 'Projects',
     items: [
+      { label: 'MINDS', icon: <PresentationIcon fontSize="small" />, path: '/presentation-records', featureKey: 'module.presentation_records' },
       { label: 'R&D Ongoing Projects', icon: <ProjectsIcon fontSize="small" />, path: '/rd-ongoing-projects', featureKey: 'module.rd_ongoing_projects' },
       { label: 'Pilot Projects', icon: <ProjectsIcon fontSize="small" />, path: '/pilot-projects', featureKey: 'module.pilot_projects' },
       { label: 'Meeting Requests', icon: <EmailIcon fontSize="small" />, path: '/meeting-requests', featureKey: 'module.meeting_requests' },
@@ -124,19 +124,22 @@ const Sidebar = ({ open, onToggle }) => {
     <Drawer
       variant="permanent"
       sx={{
-        width: open ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
+        width: open ? EXPANDED_WIDTH : 0,
         flexShrink: 0,
         whiteSpace: 'nowrap',
         boxSizing: 'border-box',
-        transition: 'width 0.28s cubic-bezier(0.4, 0, 0.2, 1)',
+        overflow: 'hidden',
+        transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         '& .MuiDrawer-paper': {
-          width: open ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
+          width: EXPANDED_WIDTH,
           overflowX: 'hidden',
-          transition: 'width 0.28s cubic-bezier(0.4, 0, 0.2, 1)',
+          transform: open ? 'translateX(0)' : `translateX(-${EXPANDED_WIDTH}px)`,
+          visibility: open ? 'visible' : 'hidden',
+          transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
           backgroundColor: SIDEBAR_BG,
           color: '#ffffff',
           borderRight: 'none',
-          boxShadow: '2px 0 12px rgba(0,0,0,0.18)',
+          boxShadow: open ? '2px 0 12px rgba(0,0,0,0.18)' : 'none',
           display: 'flex',
           flexDirection: 'column',
         },
@@ -147,81 +150,65 @@ const Sidebar = ({ open, onToggle }) => {
         sx={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: open ? 'space-between' : 'center',
-          px: open ? 2 : 0,
+          justifyContent: 'space-between',
+          px: 2,
           py: 0,
           minHeight: 64,
           borderBottom: '1px solid rgba(255,255,255,0.07)',
           flexShrink: 0,
         }}
       >
-        {open ? (
-          <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box
-                component="img"
-                src={logo}
-                alt="MINDS Logo"
-                sx={{ height: 38, width: 38, objectFit: 'contain', flexShrink: 0 }}
-              />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  sx={{
-                    color: '#FFFFFF',
-                    fontWeight: 800,
-                    fontSize: '1.05rem',
-                    letterSpacing: '0.06em',
-                    lineHeight: 1.15,
-                    fontFamily: '"Inter", "Segoe UI", sans-serif',
-                  }}
-                >
-                  MINDS
-                </Typography>
-                <Typography
-                  sx={{
-                    color: 'rgba(255,255,255,0.45)',
-                    fontSize: '0.6rem',
-                    lineHeight: 1.3,
-                    display: 'block',
-                    fontWeight: 500,
-                    letterSpacing: '0.01em',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  Enterprise Innovation Platform
-                </Typography>
-              </Box>
-            </Box>
-            <Tooltip title="Collapse sidebar" placement="right">
-              <IconButton
-                onClick={onToggle}
-                size="small"
-                sx={{
-                  color: 'rgba(255,255,255,0.45)',
-                  flexShrink: 0,
-                  '&:hover': { color: 'rgba(255,255,255,0.8)', bgcolor: 'rgba(255,255,255,0.06)' },
-                }}
-              >
-                <ChevronLeftIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </>
-        ) : (
-          <Tooltip title="Expand sidebar" placement="right">
-            <IconButton
-              onClick={onToggle}
-              size="small"
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Box
+            component="img"
+            src={logo}
+            alt="MINDS Logo"
+            sx={{ height: 38, width: 38, objectFit: 'contain', flexShrink: 0 }}
+          />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
               sx={{
-                color: 'rgba(255,255,255,0.55)',
-                '&:hover': { color: 'rgba(255,255,255,0.9)', bgcolor: 'rgba(255,255,255,0.06)' },
+                color: '#FFFFFF',
+                fontWeight: 800,
+                fontSize: '1.05rem',
+                letterSpacing: '0.06em',
+                lineHeight: 1.15,
+                fontFamily: '"Inter", "Segoe UI", sans-serif',
               }}
             >
-              <MenuIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
+              MINDS
+            </Typography>
+            <Typography
+              sx={{
+                color: 'rgba(255,255,255,0.45)',
+                fontSize: '0.6rem',
+                lineHeight: 1.3,
+                display: 'block',
+                fontWeight: 500,
+                letterSpacing: '0.01em',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              Enterprise Innovation Platform
+            </Typography>
+          </Box>
+        </Box>
+        <Tooltip title="Close sidebar" placement="right">
+          <IconButton
+            onClick={onToggle}
+            size="small"
+            aria-label="Close sidebar"
+            sx={{
+              color: 'rgba(255,255,255,0.55)',
+              flexShrink: 0,
+              '&:hover': { color: '#ffffff', bgcolor: 'rgba(255,255,255,0.08)' },
+            }}
+          >
+            <ChevronLeftIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </Box>
 
       {/* ── Navigation ── */}
@@ -229,7 +216,7 @@ const Sidebar = ({ open, onToggle }) => {
         {navSections.map((section, sIdx) => (
           <Box key={sIdx}>
             {/* Section Label */}
-            {open && section.sectionLabel && (
+            {section.sectionLabel && (
               <Typography
                 sx={{
                   fontSize: '0.625rem',
@@ -246,9 +233,6 @@ const Sidebar = ({ open, onToggle }) => {
                 {section.sectionLabel}
               </Typography>
             )}
-            {!open && section.sectionLabel && sIdx > 0 && (
-              <Divider sx={{ my: 0.75, borderColor: 'rgba(255,255,255,0.07)', mx: 1.5 }} />
-            )}
 
             <List sx={{ px: 1, py: 0 }}>
               {section.items
@@ -256,70 +240,66 @@ const Sidebar = ({ open, onToggle }) => {
                 .map((item) => {
                 const active = isActive(item.path);
                 return (
-                  <Tooltip key={item.path} title={!open ? item.label : ''} placement="right" arrow>
-                    <ListItem disablePadding sx={{ mb: 0.25 }}>
-                      <ListItemButton
-                        onClick={() => navigate(item.path)}
+                  <ListItem key={item.path} disablePadding sx={{ mb: 0.25 }}>
+                    <ListItemButton
+                      onClick={() => navigate(item.path)}
+                      sx={{
+                        borderRadius: '6px',
+                        px: 1.5,
+                        py: 0.85,
+                        justifyContent: 'flex-start',
+                        minHeight: 40,
+                        position: 'relative',
+                        backgroundColor: active ? BRAND_GREEN_BG : 'transparent',
+                        // Green left border for active item
+                        '&::before': active ? {
+                          content: '""',
+                          position: 'absolute',
+                          left: 0,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          width: 3,
+                          height: '65%',
+                          backgroundColor: BRAND_GREEN,
+                          borderRadius: '0 3px 3px 0',
+                        } : {},
+                        '&:hover': {
+                          backgroundColor: active
+                            ? BRAND_GREEN_BG
+                            : BRAND_GREEN_HOVER,
+                        },
+                        transition: 'background-color 0.15s ease',
+                      }}
+                    >
+                      <ListItemIcon
                         sx={{
-                          borderRadius: '6px',
-                          px: open ? 1.5 : 1,
-                          py: 0.85,
-                          justifyContent: open ? 'flex-start' : 'center',
-                          minHeight: 40,
-                          position: 'relative',
-                          backgroundColor: active ? BRAND_GREEN_BG : 'transparent',
-                          // Green left border for active item
-                          '&::before': active ? {
-                            content: '""',
-                            position: 'absolute',
-                            left: 0,
-                            top: '50%',
-                            transform: 'translateY(-50%)',
-                            width: 3,
-                            height: '65%',
-                            backgroundColor: BRAND_GREEN,
-                            borderRadius: '0 3px 3px 0',
-                          } : {},
-                          '&:hover': {
-                            backgroundColor: active
-                              ? BRAND_GREEN_BG
-                              : BRAND_GREEN_HOVER,
-                          },
-                          transition: 'background-color 0.15s ease',
+                          minWidth: 34,
+                          color: active ? NAV_ICON_ACTIVE : NAV_ICON_DEFAULT,
+                          justifyContent: 'center',
+                          transition: 'color 0.15s ease',
                         }}
                       >
-                        <ListItemIcon
-                          sx={{
-                            minWidth: open ? 34 : 'auto',
-                            color: active ? NAV_ICON_ACTIVE : NAV_ICON_DEFAULT,
-                            justifyContent: 'center',
-                            transition: 'color 0.15s ease',
-                          }}
-                        >
-                          {item.icon}
-                        </ListItemIcon>
-                        {open && (
-                          <ListItemText
-                            primary={
-                              <Typography
-                                noWrap
-                                sx={{
-                                  fontSize: '0.8375rem',
-                                  fontWeight: active ? 700 : 500,
-                                  color: active ? NAV_TEXT_ACTIVE : NAV_TEXT_DEFAULT,
-                                  transition: 'all 0.15s ease',
-                                  lineHeight: 1.3,
-                                }}
-                              >
-                                {item.label}
-                              </Typography>
-                            }
-                            sx={{ my: 0 }}
-                          />
-                        )}
-                      </ListItemButton>
-                    </ListItem>
-                  </Tooltip>
+                        {item.icon}
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={
+                          <Typography
+                            noWrap
+                            sx={{
+                              fontSize: '0.8375rem',
+                              fontWeight: active ? 700 : 500,
+                              color: active ? NAV_TEXT_ACTIVE : NAV_TEXT_DEFAULT,
+                              transition: 'all 0.15s ease',
+                              lineHeight: 1.3,
+                            }}
+                          >
+                            {item.label}
+                          </Typography>
+                        }
+                        sx={{ my: 0 }}
+                      />
+                    </ListItemButton>
+                  </ListItem>
                 );
               })}
             </List>
@@ -332,7 +312,7 @@ const Sidebar = ({ open, onToggle }) => {
         sx={{
           borderTop: '1px solid rgba(255,255,255,0.07)',
           py: 1.5,
-          px: open ? 1.5 : 0.5,
+          px: 1.5,
           flexShrink: 0,
         }}
       >
@@ -345,7 +325,7 @@ const Sidebar = ({ open, onToggle }) => {
             px: 0.5,
             py: 0.75,
             borderRadius: '6px',
-            justifyContent: open ? 'flex-start' : 'center',
+            justifyContent: 'flex-start',
             '&:hover': { bgcolor: 'rgba(255,255,255,0.05)' },
             cursor: 'default',
           }}
@@ -366,22 +346,20 @@ const Sidebar = ({ open, onToggle }) => {
               AD
             </Typography>
           </Box>
-          {open && (
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                sx={{ color: '#E5E7EB', fontWeight: 600, fontSize: '0.775rem', lineHeight: 1.2 }}
-                noWrap
-              >
-                {currentUser?.name || 'Administrator'}
-              </Typography>
-              <Typography
-                sx={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.625rem', lineHeight: 1.2 }}
-                noWrap
-              >
-                Cube Highways Innovation Centre
-              </Typography>
-            </Box>
-          )}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              sx={{ color: '#E5E7EB', fontWeight: 600, fontSize: '0.775rem', lineHeight: 1.2 }}
+              noWrap
+            >
+              {currentUser?.name || 'Administrator'}
+            </Typography>
+            <Typography
+              sx={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.625rem', lineHeight: 1.2 }}
+              noWrap
+            >
+              Cube Highways Innovation Centre
+            </Typography>
+          </Box>
         </Box>
       </Box>
     </Drawer>

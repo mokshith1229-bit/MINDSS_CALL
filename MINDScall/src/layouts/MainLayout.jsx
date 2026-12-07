@@ -17,10 +17,10 @@ const MainLayout = () => {
           minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
-          transition: 'all 0.28s cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
-        <Header sidebarOpen={sidebarOpen} />
+        <Header sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((prev) => !prev)} />
         <Toolbar sx={{ minHeight: '64px !important', flexShrink: 0 }} />
 
         {/* ── Page Content ── */}

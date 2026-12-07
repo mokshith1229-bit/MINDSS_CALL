@@ -8,7 +8,15 @@ const s3Client = new S3Client({
   // or through IAM roles/profiles as configured by IT.
 });
 
-const bucketName = process.env.AWS_S3_BUCKET || 'cubetech-rnd-app-proposal-s3-storage';
+const bucketName = process.env.AWS_BUCKET_NAME || process.env.AWS_S3_BUCKET || 'cubetech-rnd-app-proposal-s3-storage';
+
+exports.isS3Configured = () => {
+  return Boolean(
+    process.env.AWS_ACCESS_KEY_ID &&
+    process.env.AWS_SECRET_ACCESS_KEY &&
+    (process.env.AWS_BUCKET_NAME || process.env.AWS_S3_BUCKET)
+  );
+};
 
 exports.uploadFile = async (filePath, objectKey, mimeType) => {
   const fileStream = fs.createReadStream(filePath);
@@ -17,6 +25,18 @@ exports.uploadFile = async (filePath, objectKey, mimeType) => {
     Bucket: bucketName,
     Key: objectKey,
     Body: fileStream,
+    ContentType: mimeType,
+  };
+
+  const command = new PutObjectCommand(uploadParams);
+  return await s3Client.send(command);
+};
+
+exports.uploadBuffer = async (buffer, objectKey, mimeType) => {
+  const uploadParams = {
+    Bucket: bucketName,
+    Key: objectKey,
+    Body: buffer,
     ContentType: mimeType,
   };
 
@@ -34,11 +54,12 @@ exports.deleteFile = async (objectKey) => {
   return await s3Client.send(command);
 };
 
-exports.generatePresignedDownloadUrl = async (objectKey, expiresIn = 3600) => {
+exports.generatePresignedDownloadUrl = async (objectKey, expiresIn = 3600, responseParams = {}) => {
   if (!objectKey) return null;
   const command = new GetObjectCommand({
     Bucket: bucketName,
     Key: objectKey,
+    ...responseParams,
   });
   return await getSignedUrl(s3Client, command, { expiresIn });
 };

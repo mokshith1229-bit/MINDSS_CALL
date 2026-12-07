@@ -192,3 +192,36 @@ exports.updateIdeaVisibility = async (req, res, next) => {
     next(err);
   }
 };
+
+// @desc    Publish all non-published Ideas & Innovations
+// @route   POST /api/v1/admin/public-ideas/publish-all
+// @access  Private (Internal roles)
+exports.publishAllIdeas = async (req, res, next) => {
+  try {
+    const actor = req.user?.email || req.user?.name || 'Admin';
+    const now = new Date();
+    const result = await Submission.updateMany(
+      {
+        submissionType: { $not: /proposal/i },
+        'publicVisibility.status': { $ne: 'Published' },
+      },
+      {
+        $set: {
+          'publicVisibility.status': 'Published',
+          'publicVisibility.publishedAt': now,
+          'publicVisibility.publishedBy': actor,
+        },
+      }
+    );
+
+    res.status(200).json(
+      new ApiResponse(
+        200,
+        { modifiedCount: result.modifiedCount || 0 },
+        `Published ${result.modifiedCount || 0} idea(s) successfully`
+      )
+    );
+  } catch (err) {
+    next(err);
+  }
+};

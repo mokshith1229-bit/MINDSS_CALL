@@ -6,31 +6,33 @@ const ApiResponse = require('../utils/ApiResponse');
  * STRICTLY NEVER returns submitter email, phone, employee code, internal tracking,
  * evaluation scores, committee remarks, budgets, workflow status, or attachments.
  */
-const extractSafeIdea = (sub) => {
+const findSubmissionVal = (sub, keywords) => {
   const ans = sub.answers || {};
   const fd = sub.formData || {};
 
-  const findVal = (keywords) => {
-    if (fd && typeof fd === 'object') {
-      for (const [label, meta] of Object.entries(fd)) {
-        const lLower = label.toLowerCase().replace(/[_\-\s]/g, '');
-        if (keywords.some(kw => lLower.includes(kw))) {
-          const val = meta?.value ?? meta;
-          if (val !== undefined && val !== null && val !== '') return val;
-        }
+  if (fd && typeof fd === 'object') {
+    for (const [label, meta] of Object.entries(fd)) {
+      const lLower = label.toLowerCase().replace(/[_\-\s]/g, '');
+      if (keywords.some(kw => lLower.includes(kw))) {
+        const val = meta?.value ?? meta;
+        if (val !== undefined && val !== null && val !== '') return val;
       }
     }
-    if (ans && typeof ans === 'object') {
-      for (const key of Object.keys(ans)) {
-        const kLower = key.toLowerCase().replace(/[_\-\s]/g, '');
-        if (keywords.some(kw => kLower.includes(kw))) {
-          const val = ans[key];
-          if (val !== undefined && val !== null && val !== '') return val;
-        }
+  }
+  if (ans && typeof ans === 'object') {
+    for (const key of Object.keys(ans)) {
+      const kLower = key.toLowerCase().replace(/[_\-\s]/g, '');
+      if (keywords.some(kw => kLower.includes(kw))) {
+        const val = ans[key];
+        if (val !== undefined && val !== null && val !== '') return val;
       }
     }
-    return '';
-  };
+  }
+  return '';
+};
+
+const extractSafeIdea = (sub) => {
+  const findVal = (keywords) => findSubmissionVal(sub, keywords);
 
   // STRICT REQUIREMENT: Only Idea submissions should appear! Skip proposals completely.
   const subType = sub.submissionType || findVal(['submissiontype']) || 'Idea';
@@ -39,21 +41,24 @@ const extractSafeIdea = (sub) => {
   }
 
   const title = sub.publicVisibility?.customTitle?.trim() ||
-                findVal(['title', 'proposaltitle', 'ideatitle', 'projecttitle', 'projectname']) ||
-                'Innovative Idea';
+    findVal(['title', 'proposaltitle', 'ideatitle', 'projecttitle', 'projectname']) ||
+    'Innovative Idea';
 
   const description = sub.publicVisibility?.customDescription?.trim() ||
-                      findVal(['abstract', 'description', 'summary', 'ideadetails', 'overview', 'details']) ||
-                      '';
+    findVal(['abstract', 'description', 'summary', 'ideadetails', 'overview', 'details']) ||
+    '';
 
-  const category = findVal(['category', 'type', 'area', 'department', 'dept']) || 'General Innovation';
+  const category = findVal(['category', 'type', 'area']) || 'General Innovation';
+  const department = findVal(['department', 'dept', 'division', 'unit']) || category || 'Cube Highways';
   const innovationType = findVal(['innovationtype']) || '';
 
   return {
     id: sub._id.toString(),
     title,
     description,
+    abstract: description,
     category,
+    department,
     innovationType: innovationType || null,
     submissionDate: sub.publicVisibility?.publishedAt || sub.createdAt,
     coverImage: sub.publicVisibility?.coverImageUrl || null,
@@ -87,14 +92,14 @@ exports.getPublicIdeas = async (req, res, next) => {
 
     // Apply category filter if specified
     if (category && category !== 'all' && category !== 'All') {
-      safeIdeas = safeIdeas.filter(i => 
+      safeIdeas = safeIdeas.filter(i =>
         i.category.toLowerCase() === category.toLowerCase()
       );
     }
 
     // Apply innovation type filter if specified
     if (innovationType && innovationType !== 'all' && innovationType !== 'All') {
-      safeIdeas = safeIdeas.filter(i => 
+      safeIdeas = safeIdeas.filter(i =>
         i.innovationType && i.innovationType.toLowerCase() === innovationType.toLowerCase()
       );
     }
@@ -102,7 +107,7 @@ exports.getPublicIdeas = async (req, res, next) => {
     // Apply search filter if specified
     if (search && search.trim()) {
       const q = search.trim().toLowerCase();
-      safeIdeas = safeIdeas.filter(i => 
+      safeIdeas = safeIdeas.filter(i =>
         i.title.toLowerCase().includes(q) ||
         i.description.toLowerCase().includes(q) ||
         i.category.toLowerCase().includes(q)
@@ -119,3 +124,6 @@ exports.getPublicIdeas = async (req, res, next) => {
     next(err);
   }
 };
+
+exports.extractSafeIdea = extractSafeIdea;
+exports.findSubmissionVal = findSubmissionVal;

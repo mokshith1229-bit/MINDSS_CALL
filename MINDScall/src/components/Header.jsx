@@ -13,6 +13,8 @@ import {
   NavigateNext as NavNextIcon,
   Home as HomeIcon,
   MarkEmailRead as MarkReadIcon,
+  Menu as MenuIcon,
+  MenuOpen as MenuOpenIcon,
 } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
@@ -26,6 +28,7 @@ const routeMeta = {
   '/evaluation':         { title: 'Evaluation Committee',    section: 'Workflow' },
   '/finance-approval':   { title: 'Finance Review',          section: 'Workflow' },
   '/approval':           { title: 'Approval Committee',      section: 'Workflow' },
+  '/presentation-records':{ title: 'MINDS Records',          section: 'Projects' },
   '/rd-ongoing-projects':{ title: 'R&D Ongoing Projects',    section: 'Projects' },
   '/rnd-completed':      { title: 'R&D Completed Projects',   section: 'Projects' },
   '/pilot-projects':     { title: 'Pilot Projects',          section: 'Projects' },
@@ -45,7 +48,7 @@ const sectionDefaults = {
   'Public Engagement': '/public-ideas'
 };
 
-const Header = ({ sidebarOpen }) => {
+const Header = ({ sidebarOpen, onToggleSidebar }) => {
   const location = useLocation();
   const meta = routeMeta[location.pathname] || { title: 'Dashboard', section: null };
   const pageTitle = meta.title;
@@ -124,14 +127,43 @@ const Header = ({ sidebarOpen }) => {
         borderBottom: '1px solid',
         borderColor: 'divider',
         zIndex: (theme) => theme.zIndex.drawer + 1,
-        width: '100%',
+        width: { xs: '100%', sm: sidebarOpen ? 'calc(100% - 264px)' : '100%' },
+        ml: { xs: 0, sm: sidebarOpen ? '264px' : 0 },
+        transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
       <Toolbar sx={{ justifyContent: 'space-between', px: { xs: 2, md: 3 }, minHeight: '64px !important' }}>
 
-        {/* ── Left: Breadcrumbs + Page Title ── */}
-        <Box sx={{ minWidth: 0 }}>
-          <Breadcrumbs
+        {/* ── Left: Sidebar Toggle + Breadcrumbs ── */}
+        <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+          {onToggleSidebar && (
+            <Tooltip title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}>
+              <IconButton
+                onClick={onToggleSidebar}
+                size="small"
+                aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+                sx={{
+                  mr: 1.5,
+                  color: '#475569',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '8px',
+                  width: 34,
+                  height: 34,
+                  bgcolor: '#F8FAFC',
+                  flexShrink: 0,
+                  '&:hover': {
+                    bgcolor: 'rgba(46, 125, 50, 0.08)',
+                    color: '#2E7D32',
+                    borderColor: '#BBF7D0',
+                  },
+                }}
+              >
+                {sidebarOpen ? <MenuOpenIcon fontSize="small" /> : <MenuIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
+          <Box sx={{ minWidth: 0 }}>
+            <Breadcrumbs
             separator={<NavNextIcon sx={{ fontSize: 12, color: '#D1D5DB' }} />}
             sx={{ mb: 0.25 }}
             aria-label="breadcrumb"
@@ -186,6 +218,7 @@ const Header = ({ sidebarOpen }) => {
               {pageTitle}
             </Typography>
           </Breadcrumbs>
+          </Box>
         </Box>
 
         {/* ── Right: Company badge, department, notifications, avatar ── */}

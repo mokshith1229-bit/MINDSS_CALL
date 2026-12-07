@@ -21,9 +21,12 @@ import {
   Refresh as RefreshIcon,
   Share as ShareIcon,
   AutoAwesome as FeaturedIcon,
-  Public as PublicIcon
+  Public as PublicIcon,
+  DoneAll as PublishAllIcon,
 } from '@mui/icons-material';
 import api from '../utils/api';
+import { authStore } from '../store/authStore';
+import { ProjectsCuratorPanel, PresentationsCuratorPanel } from '../components/PublicPortal/PublicPortalCuratorTabs';
 
 const BRAND_GREEN = '#2E7D32';
 const BRAND_GREEN_DARK = '#1B5E20';
@@ -52,6 +55,13 @@ const formatDate = (dateStr) => {
 };
 
 const PublicIdeasManagement = () => {
+  const currentUser = authStore.getState()?.user;
+  const canCuratePortal = ['DEVELOPER', 'ADMIN', 'SUPER_ADMIN'].includes(currentUser?.role);
+  const [activeCategoryTab, setActiveCategoryTab] = useState('ideas');
+  const [portalTabCounts, setPortalTabCounts] = useState({ projects: null, presentations: null });
+  const [panelRefreshKey, setPanelRefreshKey] = useState(0);
+  const [publishingAllPortal, setPublishingAllPortal] = useState(false);
+  const [publishingAllIdeas, setPublishingAllIdeas] = useState(false);
   const [ideas, setIdeas] = useState([]);
   const [counts, setCounts] = useState({ total: 0, published: 0, draft: 0, unpublished: 0 });
   const [loading, setLoading] = useState(true);
@@ -98,6 +108,23 @@ const PublicIdeasManagement = () => {
     fetchIdeas();
   }, [statusFilter]);
 
+  const fetchPortalTabCounts = () => {
+    if (!canCuratePortal) return;
+    Promise.all([
+      api.get('/admin/public-portal/projects').catch(() => null),
+      api.get('/admin/public-portal/presentations').catch(() => null),
+    ]).then(([projRes, presRes]) => {
+      setPortalTabCounts({
+        projects: projRes?.data?.data?.counts || null,
+        presentations: presRes?.data?.data?.counts || null,
+      });
+    });
+  };
+
+  useEffect(() => {
+    fetchPortalTabCounts();
+  }, [canCuratePortal, activeCategoryTab]);
+
   const handleCopyLink = () => {
     const url = getPublicUrl();
     navigator.clipboard.writeText(url);
@@ -112,6 +139,50 @@ const PublicIdeasManagement = () => {
 
   const handleOpenPublicPortal = () => {
     window.open('/public/ideas', '_blank');
+  };
+
+  const handlePublishAllPortal = async () => {
+    try {
+      setPublishingAllPortal(true);
+      const res = await api.post('/admin/public-portal/publish-all');
+      setSnackbar({
+        open: true,
+        message: res.data?.message || 'All eligible records published to the public portal!',
+        severity: 'success',
+      });
+      fetchIdeas();
+      fetchPortalTabCounts();
+      setPanelRefreshKey((k) => k + 1);
+    } catch (err) {
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || 'Failed to publish all records.',
+        severity: 'error',
+      });
+    } finally {
+      setPublishingAllPortal(false);
+    }
+  };
+
+  const handlePublishAllIdeas = async () => {
+    try {
+      setPublishingAllIdeas(true);
+      const res = await api.post('/admin/public-ideas/publish-all');
+      setSnackbar({
+        open: true,
+        message: res.data?.message || 'All ideas published successfully!',
+        severity: 'success',
+      });
+      fetchIdeas();
+    } catch (err) {
+      setSnackbar({
+        open: true,
+        message: err.response?.data?.message || 'Failed to publish all ideas.',
+        severity: 'error',
+      });
+    } finally {
+      setPublishingAllIdeas(false);
+    }
   };
 
   const handleOpenEdit = (idea) => {
@@ -214,6 +285,27 @@ const PublicIdeasManagement = () => {
 
         {/* Share & Open Actions */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          {canCuratePortal && (
+            <Button
+              variant="contained"
+              startIcon={publishingAllPortal ? <CircularProgress size={16} color="inherit" /> : <PublishAllIcon />}
+              disabled={publishingAllPortal}
+              onClick={handlePublishAllPortal}
+              sx={{
+                bgcolor: '#104B34',
+                '&:hover': { bgcolor: '#0B3525' },
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                borderRadius: 2,
+                px: 2,
+                boxShadow: 'none',
+              }}
+            >
+              {publishingAllPortal ? 'Publishing All...' : 'Publish All to Portal'}
+            </Button>
+          )}
+
           <Button
             variant="contained"
             startIcon={<CopyIcon />}
@@ -337,6 +429,53 @@ const PublicIdeasManagement = () => {
         </Box>
       </Paper>
 
+      {/* Category Selector Tabs */}
+      {canCuratePortal && (
+        <Paper sx={{ mb: 2.5, borderRadius: 2, border: '1px solid #E2E8F0', px: 1 }}>
+          <Tabs
+            value={activeCategoryTab}
+            onChange={(e, val) => setActiveCategoryTab(val)}
+            sx={{
+              '& .MuiTab-root': { textTransform: 'none', fontWeight: 700, fontSize: '0.88rem' },
+              '& .Mui-selected': { color: `${BRAND_GREEN} !important` },
+              '& .MuiTabs-indicator': { bgcolor: BRAND_GREEN },
+            }}
+          >
+            <Tab value="ideas" label={`Ideas & Innovations (${counts.published}/${counts.total})`} />
+            <Tab
+              value="projects"
+              label={
+                portalTabCounts.projects
+                  ? `R&D Projects (${portalTabCounts.projects.published}/${portalTabCounts.projects.total})`
+                  : 'R&D Projects'
+              }
+            />
+            <Tab
+              value="presentations"
+              label={
+                portalTabCounts.presentations
+                  ? `MINDS Presentations (${portalTabCounts.presentations.published}/${portalTabCounts.presentations.total})`
+                  : 'MINDS Presentations'
+              }
+            />
+          </Tabs>
+        </Paper>
+      )}
+
+      {activeCategoryTab === 'projects' && canCuratePortal ? (
+        <ProjectsCuratorPanel
+          onNotify={(message, severity) => setSnackbar({ open: true, message, severity })}
+          onCountsChanged={fetchPortalTabCounts}
+          refreshKey={panelRefreshKey}
+        />
+      ) : activeCategoryTab === 'presentations' && canCuratePortal ? (
+        <PresentationsCuratorPanel
+          onNotify={(message, severity) => setSnackbar({ open: true, message, severity })}
+          onCountsChanged={fetchPortalTabCounts}
+          refreshKey={panelRefreshKey}
+        />
+      ) : (
+      <>
       {/* ── KPI Stat Cards ── */}
       <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
         <Grid item xs={12} sm={6} md={3}>
@@ -409,7 +548,7 @@ const PublicIdeasManagement = () => {
           <Tab value="Unpublished" label={`Unpublished (${counts.unpublished})`} />
         </Tabs>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: { xs: '100%', sm: 'auto' } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: { xs: '100%', sm: 'auto' }, flexWrap: 'wrap' }}>
           <TextField
             size="small"
             placeholder="Search ideas or submitters..."
@@ -421,8 +560,30 @@ const PublicIdeasManagement = () => {
                 startAdornment: <InputAdornment position="start"><SearchIcon sx={{ color: '#94A3B8' }} /></InputAdornment>
               }
             }}
-            sx={{ minWidth: { xs: '100%', sm: 260 }, bgcolor: '#FFFFFF' }}
+            sx={{ minWidth: { xs: '100%', sm: 240 }, bgcolor: '#FFFFFF' }}
           />
+          {canCuratePortal && (
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={publishingAllIdeas ? <CircularProgress size={14} color="inherit" /> : <PublishAllIcon fontSize="small" />}
+              disabled={publishingAllIdeas || loading || counts.total === 0}
+              onClick={handlePublishAllIdeas}
+              sx={{
+                bgcolor: BRAND_GREEN,
+                '&:hover': { bgcolor: BRAND_GREEN_DARK },
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.8rem',
+                borderRadius: 1.5,
+                px: 1.75,
+                boxShadow: 'none',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {publishingAllIdeas ? 'Publishing...' : 'Publish All'}
+            </Button>
+          )}
           <IconButton size="small" onClick={fetchIdeas} title="Refresh">
             <RefreshIcon fontSize="small" />
           </IconButton>
@@ -455,9 +616,33 @@ const PublicIdeasManagement = () => {
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
                     <LightbulbIcon sx={{ fontSize: 36, color: '#CBD5E1', mb: 1 }} />
-                    <Typography variant="body2" sx={{ color: '#64748B', fontWeight: 500 }}>
-                      No ideas found matching your current filter.
+                    <Typography variant="body2" sx={{ color: '#64748B', fontWeight: 500, mb: 1.5 }}>
+                      No idea submissions found matching your current filter.
                     </Typography>
+                    {canCuratePortal && (portalTabCounts.projects?.total > 0 || portalTabCounts.presentations?.total > 0) && (
+                      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1.25, flexWrap: 'wrap' }}>
+                        {portalTabCounts.projects?.total > 0 && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => setActiveCategoryTab('projects')}
+                            sx={{ textTransform: 'none', fontWeight: 600, borderColor: BRAND_GREEN, color: BRAND_GREEN }}
+                          >
+                            Curate R&amp;D Projects ({portalTabCounts.projects.total})
+                          </Button>
+                        )}
+                        {portalTabCounts.presentations?.total > 0 && (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => setActiveCategoryTab('presentations')}
+                            sx={{ textTransform: 'none', fontWeight: 600, borderColor: BRAND_GREEN, color: BRAND_GREEN }}
+                          >
+                            Curate MINDS Presentations ({portalTabCounts.presentations.total})
+                          </Button>
+                        )}
+                      </Box>
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -552,6 +737,8 @@ const PublicIdeasManagement = () => {
           </Table>
         </TableContainer>
       </Paper>
+      </>
+      )}
 
       {/* ── Configure Public Card Modal ── */}
       <Dialog

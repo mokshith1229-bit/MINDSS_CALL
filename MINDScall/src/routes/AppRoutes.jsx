@@ -20,6 +20,7 @@ import PublicApprovalReview from '../pages/PublicApprovalReview';
 import PublicTracking from '../pages/PublicTracking';
 import Login from '../pages/Login';
 import RDOngoingProjects from '../pages/RDOngoingProjects';
+import PresentationRecords from '../pages/PresentationRecords';
 import RDCompletedProjects from '../pages/RDCompletedProjects';
 import PilotProjectsList from '../pages/PilotProjectsList';
 import PilotProjectWorkspace from '../pages/PilotProjectWorkspace';
@@ -92,6 +93,7 @@ const AppRoutes = () => {
         <Route path="meeting" element={<Meeting />} />
         <Route path="meeting-requests" element={<MeetingRequestsAdmin />} />
         <Route path="approval" element={<Approval />} />
+        <Route path="presentation-records" element={<PresentationRecords />} />
         <Route path="rd-ongoing-projects" element={<RDOngoingProjects />} />
         <Route path="rnd-completed" element={<RDCompletedProjects />} />
         <Route path="ongoing-projects/:id" element={<OngoingProjectWorkspace />} />
