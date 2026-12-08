@@ -1,4 +1,13 @@
-const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const {
+  S3Client,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
+} = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const fs = require('fs');
 
@@ -62,4 +71,50 @@ exports.generatePresignedDownloadUrl = async (objectKey, expiresIn = 3600, respo
     ...responseParams,
   });
   return await getSignedUrl(s3Client, command, { expiresIn });
+};
+
+exports.createMultipartUpload = async (objectKey, mimeType = 'application/pdf') => {
+  const command = new CreateMultipartUploadCommand({
+    Bucket: bucketName,
+    Key: objectKey,
+    ContentType: mimeType,
+  });
+  const res = await s3Client.send(command);
+  return res.UploadId;
+};
+
+exports.uploadMultipartPart = async (objectKey, uploadId, partNumber, buffer) => {
+  const command = new UploadPartCommand({
+    Bucket: bucketName,
+    Key: objectKey,
+    UploadId: uploadId,
+    PartNumber: partNumber,
+    Body: buffer,
+  });
+  const res = await s3Client.send(command);
+  return { PartNumber: partNumber, ETag: res.ETag };
+};
+
+exports.completeMultipartUpload = async (objectKey, uploadId, parts = []) => {
+  const sortedParts = [...parts]
+    .sort((a, b) => a.PartNumber - b.PartNumber)
+    .map((p) => ({ PartNumber: p.PartNumber, ETag: p.ETag }));
+
+  const command = new CompleteMultipartUploadCommand({
+    Bucket: bucketName,
+    Key: objectKey,
+    UploadId: uploadId,
+    MultipartUpload: { Parts: sortedParts },
+  });
+  return await s3Client.send(command);
+};
+
+exports.abortMultipartUpload = async (objectKey, uploadId) => {
+  if (!objectKey || !uploadId) return;
+  const command = new AbortMultipartUploadCommand({
+    Bucket: bucketName,
+    Key: objectKey,
+    UploadId: uploadId,
+  });
+  return await s3Client.send(command);
 };

@@ -17,7 +17,7 @@ import { toDateInputValue, formatDisplayDate } from './excelMappingUtils';
 const BRAND_GREEN = '#2E7D32';
 const BRAND_GREEN_DARK = '#1B5E20';
 const BORDER_COLOR = '#E2E8F0';
-const MAX_PDF_SIZE = 25 * 1024 * 1024; // 25MB
+const MAX_PDF_SIZE = 200 * 1024 * 1024; // 200MB
 
 const formatFileSize = (bytes) => {
   if (!bytes) return '';
@@ -37,6 +37,7 @@ const RecordEditDrawer = ({
   onOpenPdf,
   onRequestDelete,
   submitting,
+  pdfUploadProgress = null,
 }) => {
   const isEditMode = Boolean(record?._id);
   const pdfInputRef = useRef(null);
@@ -109,7 +110,7 @@ const RecordEditDrawer = ({
       return;
     }
     if (file.size > MAX_PDF_SIZE) {
-      setFormError('PDF size exceeds the 25MB maximum limit.');
+      setFormError('PDF size exceeds the 200MB maximum limit.');
       return;
     }
 
@@ -350,6 +351,11 @@ const RecordEditDrawer = ({
                     Remove PDF
                   </Button>
                 </Stack>
+                {pdfUploading && pdfUploadProgress !== null && (
+                  <Typography variant="caption" sx={{ display: 'block', mt: 1, color: BRAND_GREEN, fontWeight: 600 }}>
+                    Uploading PDF... {pdfUploadProgress}%
+                  </Typography>
+                )}
               </Paper>
             ) : !isEditMode && pendingPdfFile ? (
               <Paper
@@ -410,7 +416,7 @@ const RecordEditDrawer = ({
                     color: BRAND_GREEN,
                   }}
                 >
-                  Upload PDF
+                  {pdfUploading && pdfUploadProgress !== null ? `Uploading... ${pdfUploadProgress}%` : 'Upload PDF'}
                 </Button>
               </Paper>
             )}

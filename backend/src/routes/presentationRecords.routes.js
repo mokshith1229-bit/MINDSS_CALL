@@ -12,6 +12,10 @@ const {
   bulkImportPresentations,
   updatePresentationRecord,
   uploadPresentationPdf,
+  initChunkedPresentationPdf,
+  uploadChunkedPresentationPdfPart,
+  completeChunkedPresentationPdf,
+  abortChunkedPresentationPdf,
   getPresentationPdfAccess,
   streamLocalPresentationPdf,
   deletePresentationPdf,
@@ -23,7 +27,8 @@ const {
 
 const router = express.Router();
 
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB (Excel)
+const MAX_PDF_SIZE = 200 * 1024 * 1024; // 200MB (PDF)
 
 const excelMemoryUpload = multer({
   storage: multer.memoryStorage(),
@@ -48,7 +53,7 @@ const excelMemoryUpload = multer({
 
 const pdfMemoryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE },
+  limits: { fileSize: MAX_PDF_SIZE },
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     const mime = (file.mimetype || '').toLowerCase();
@@ -57,6 +62,11 @@ const pdfMemoryUpload = multer({
     }
     cb(new ApiError(400, 'Invalid file type. Only PDF documents (.pdf) are allowed.'));
   },
+});
+
+const chunkMemoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 * 1024 * 1024 },
 });
 
 const allViewerRoles = ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE', 'EVALUATOR', 'HOD', 'FINANCE', 'DEVELOPER'];
@@ -80,6 +90,10 @@ router.post('/import/validate', authorize('DEVELOPER'), validateBulkImport);
 router.post('/import', authorize('DEVELOPER'), excelMemoryUpload.single('file'), bulkImportPresentations);
 router.put('/:id', authorize('DEVELOPER'), updatePresentationRecord);
 router.post('/:id/pdf', authorize('DEVELOPER'), pdfMemoryUpload.single('pdf'), uploadPresentationPdf);
+router.post('/:id/pdf/chunked/init', authorize('DEVELOPER'), initChunkedPresentationPdf);
+router.post('/:id/pdf/chunked/:uploadId/chunk/:chunkIndex', authorize('DEVELOPER'), chunkMemoryUpload.single('chunk'), uploadChunkedPresentationPdfPart);
+router.post('/:id/pdf/chunked/:uploadId/complete', authorize('DEVELOPER'), completeChunkedPresentationPdf);
+router.delete('/:id/pdf/chunked/:uploadId', authorize('DEVELOPER'), abortChunkedPresentationPdf);
 router.delete('/:id/pdf', authorize('DEVELOPER'), deletePresentationPdf);
 router.delete('/import-batches/:batchId', authorize('DEVELOPER'), deleteImportBatch);
 router.delete('/:id', authorize('DEVELOPER'), deletePresentationRecord);

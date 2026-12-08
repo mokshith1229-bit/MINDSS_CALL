@@ -19,6 +19,7 @@ const usePresentationRecordsStore = create((set, get) => ({
   importBatches: [],
   loading: false,
   submitting: false,
+  pdfUploadProgress: null,
   error: null,
 
   fetchRecords: async (params = {}) => {
@@ -131,23 +132,80 @@ const usePresentationRecordsStore = create((set, get) => ({
   },
 
   uploadPdf: async (id, file) => {
-    set({ submitting: true, error: null });
+    const DIRECT_UPLOAD_MAX_BYTES = 3.5 * 1024 * 1024;
+    const CHUNK_SIZE_BYTES = 3 * 1024 * 1024; // 3MB chunks (< 4.5MB Vercel limit; paired into 6MB S3 parts)
+
+    const uploadViaChunks = async () => {
+      const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE_BYTES));
+      let uploadId = null;
+      try {
+        set({ pdfUploadProgress: 0 });
+        const initRes = await api.post(`/presentation-records/${id}/pdf/chunked/init`, {
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type || 'application/pdf',
+          totalChunks,
+        });
+        uploadId = initRes.data?.data?.uploadId;
+        if (!uploadId) {
+          throw new Error('Failed to initialize chunked PDF upload');
+        }
+
+        for (let i = 0; i < totalChunks; i++) {
+          const start = i * CHUNK_SIZE_BYTES;
+          const end = Math.min(file.size, start + CHUNK_SIZE_BYTES);
+          const chunkBlob = file.slice(start, end);
+          const chunkForm = new FormData();
+          chunkForm.append('chunk', chunkBlob, `${file.name}.part${i}`);
+          await api.post(`/presentation-records/${id}/pdf/chunked/${uploadId}/chunk/${i}`, chunkForm, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+          set({ pdfUploadProgress: Math.min(98, Math.round(((i + 1) / totalChunks) * 98)) });
+        }
+
+        const completeRes = await api.post(`/presentation-records/${id}/pdf/chunked/${uploadId}/complete`);
+        set({ pdfUploadProgress: 100 });
+        return completeRes.data?.data || {};
+      } catch (chunkErr) {
+        if (uploadId) {
+          api.delete(`/presentation-records/${id}/pdf/chunked/${uploadId}`).catch(() => {});
+        }
+        throw chunkErr;
+      }
+    };
+
+    set({ submitting: true, error: null, pdfUploadProgress: file.size > DIRECT_UPLOAD_MAX_BYTES ? 0 : null });
     try {
-      const formData = new FormData();
-      formData.append('pdf', file);
-      const res = await api.post(`/presentation-records/${id}/pdf`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const data = res.data?.data || {};
+      let data = {};
+      if (file.size > DIRECT_UPLOAD_MAX_BYTES) {
+        data = await uploadViaChunks();
+      } else {
+        try {
+          const formData = new FormData();
+          formData.append('pdf', file);
+          const res = await api.post(`/presentation-records/${id}/pdf`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+          });
+          data = res.data?.data || {};
+        } catch (directErr) {
+          if (directErr.response?.status === 413) {
+            data = await uploadViaChunks();
+          } else {
+            throw directErr;
+          }
+        }
+      }
+
       set((state) => ({
         records: state.records.map((r) => (r._id === id ? data.record : r)),
         kpis: data.kpis || state.kpis,
         submitting: false,
+        pdfUploadProgress: null,
       }));
       return data.record;
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Failed to upload PDF';
-      set({ submitting: false, error: msg });
+      set({ submitting: false, pdfUploadProgress: null, error: msg });
       throw new Error(msg);
     }
   },

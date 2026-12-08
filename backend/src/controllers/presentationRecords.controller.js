@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const PresentationRecord = require('../models/PresentationRecord.model');
 const PresentationImportBatch = require('../models/PresentationImportBatch.model');
+const PresentationUploadChunk = require('../models/PresentationUploadChunk.model');
 const AuditLog = require('../models/AuditLog.model');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
@@ -12,10 +13,15 @@ const {
   uploadBuffer,
   deleteFile,
   generatePresignedDownloadUrl,
+  createMultipartUpload,
+  uploadMultipartPart,
+  completeMultipartUpload,
+  abortMultipartUpload,
 } = require('../services/s3.service');
 
 const MAX_IMPORT_ROWS = 5000;
-const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25MB
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25MB (Excel)
+const MAX_PDF_SIZE_BYTES = 200 * 1024 * 1024; // 200MB (PDF)
 
 const buildUserMeta = (user) => {
   if (!user) return null;
@@ -864,6 +870,65 @@ exports.updatePresentationRecord = async (req, res, next) => {
   }
 };
 
+const finalizeRecordPdfMetadata = async (req, record, { objectKey, originalname, mimetype, size, storageProvider }) => {
+  const previousPdfKey = record.pdfFileKey;
+  const previousStorageProvider = record.pdfStorageProvider;
+  const userMeta = buildUserMeta(req.user);
+
+  record.pdfFileKey = objectKey;
+  record.pdfFileName = originalname;
+  record.pdfMimeType = mimetype || 'application/pdf';
+  record.pdfFileSize = size || 0;
+  record.pdfStorageProvider = storageProvider;
+  record.pdfUploadedAt = new Date();
+  record.pdfUploadedBy = userMeta;
+  record.updatedBy = userMeta;
+
+  await record.save();
+
+  // Remove previous PDF if replacing
+  if (previousPdfKey && previousPdfKey !== objectKey) {
+    await removeStoredFile(previousStorageProvider, previousPdfKey);
+  }
+
+  await recordAudit(req, previousPdfKey ? 'REPLACE_PRESENTATION_PDF' : 'UPLOAD_PRESENTATION_PDF', {
+    recordId: record._id,
+    pdfFileName: record.pdfFileName,
+    pdfFileSize: record.pdfFileSize,
+    replacedPreviousKey: previousPdfKey || null,
+  });
+
+  const kpis = await computeKPIs();
+  return { record, kpis, replaced: Boolean(previousPdfKey) };
+};
+
+const savePresentationPdfAttachment = async (req, record, filePayload) => {
+  const { buffer, originalname, mimetype, size } = filePayload;
+
+  // Validate PDF magic bytes (%PDF-)
+  const headerSlice = buffer.slice(0, 5).toString('utf8');
+  if (headerSlice !== '%PDF-') {
+    throw new ApiError(400, 'Invalid PDF content. The uploaded file is not a valid PDF document.');
+  }
+
+  if (size > MAX_PDF_SIZE_BYTES) {
+    throw new ApiError(400, 'PDF file size exceeds the 200MB limit');
+  }
+
+  const storedPdf = await storeBufferFile(
+    { buffer, originalname, mimetype: mimetype || 'application/pdf' },
+    `presentation-pdfs/${record._id}`
+  );
+
+  return await finalizeRecordPdfMetadata(req, record, {
+    objectKey: storedPdf.objectKey,
+    originalname,
+    mimetype,
+    size: size || buffer.length || 0,
+    storageProvider: storedPdf.storageProvider,
+  });
+};
+
 // @desc    Upload or replace PDF attachment for a presentation record (Developer only)
 // @route   POST /api/v1/presentation-records/:id/pdf
 // @access  Private (DEVELOPER only)
@@ -882,54 +947,292 @@ exports.uploadPresentationPdf = async (req, res, next) => {
       return next(new ApiError(400, 'PDF file is required'));
     }
 
-    // Validate PDF magic bytes (%PDF-)
-    const headerSlice = req.file.buffer.slice(0, 5).toString('utf8');
-    if (headerSlice !== '%PDF-') {
-      return next(new ApiError(400, 'Invalid PDF content. The uploaded file is not a valid PDF document.'));
-    }
-
-    if (req.file.size > MAX_FILE_SIZE_BYTES) {
-      return next(new ApiError(400, 'PDF file size exceeds the 25MB limit'));
-    }
-
-    const previousPdfKey = record.pdfFileKey;
-    const previousStorageProvider = record.pdfStorageProvider;
-
-    const storedPdf = await storeBufferFile(req.file, `presentation-pdfs/${record._id}`);
-    const userMeta = buildUserMeta(req.user);
-
-    record.pdfFileKey = storedPdf.objectKey;
-    record.pdfFileName = req.file.originalname;
-    record.pdfMimeType = req.file.mimetype || 'application/pdf';
-    record.pdfFileSize = req.file.size || 0;
-    record.pdfStorageProvider = storedPdf.storageProvider;
-    record.pdfUploadedAt = new Date();
-    record.pdfUploadedBy = userMeta;
-    record.updatedBy = userMeta;
-
-    await record.save();
-
-    // Remove previous PDF if replacing
-    if (previousPdfKey && previousPdfKey !== storedPdf.objectKey) {
-      await removeStoredFile(previousStorageProvider, previousPdfKey);
-    }
-
-    await recordAudit(req, previousPdfKey ? 'REPLACE_PRESENTATION_PDF' : 'UPLOAD_PRESENTATION_PDF', {
-      recordId: record._id,
-      pdfFileName: record.pdfFileName,
-      pdfFileSize: record.pdfFileSize,
-      replacedPreviousKey: previousPdfKey || null,
+    const result = await savePresentationPdfAttachment(req, record, {
+      buffer: req.file.buffer,
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
     });
-
-    const kpis = await computeKPIs();
 
     res.status(200).json(
       new ApiResponse(
         200,
-        { record, kpis },
-        previousPdfKey ? 'PDF attachment replaced successfully' : 'PDF attachment uploaded successfully'
+        { record: result.record, kpis: result.kpis },
+        result.replaced ? 'PDF attachment replaced successfully' : 'PDF attachment uploaded successfully'
       )
     );
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Initialize a chunked PDF upload session (bypasses serverless payload size limits)
+// @route   POST /api/v1/presentation-records/:id/pdf/chunked/init
+// @access  Private (DEVELOPER only)
+exports.initChunkedPresentationPdf = async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return next(new ApiError(400, 'Invalid presentation record ID'));
+    }
+
+    const record = await PresentationRecord.findById(req.params.id).select('_id').lean();
+    if (!record) {
+      return next(new ApiError(404, 'Presentation record not found'));
+    }
+
+    const { fileName, fileSize, mimeType, totalChunks } = req.body || {};
+    const cleanName = String(fileName || '').trim();
+    const ext = path.extname(cleanName).toLowerCase();
+    if (ext !== '.pdf') {
+      return next(new ApiError(400, 'Invalid file type. Only PDF documents (.pdf) are allowed.'));
+    }
+
+    const normalizedMime = String(mimeType || 'application/pdf').toLowerCase();
+    if (normalizedMime !== 'application/pdf') {
+      return next(new ApiError(400, 'Invalid file type. Only application/pdf MIME type is allowed.'));
+    }
+
+    const parsedSize = Number(fileSize);
+    if (!Number.isFinite(parsedSize) || parsedSize <= 0 || parsedSize > MAX_PDF_SIZE_BYTES) {
+      return next(new ApiError(400, 'PDF file size must be between 1 byte and 200MB'));
+    }
+
+    const parsedChunks = Number(totalChunks);
+    if (!Number.isInteger(parsedChunks) || parsedChunks < 1 || parsedChunks > 150) {
+      return next(new ApiError(400, 'Invalid total chunk count'));
+    }
+
+    const uploadId = crypto.randomUUID();
+    const safeOriginal = cleanName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+    const useS3 = isS3Configured();
+    const objectKey = useS3
+      ? `uploads/presentation-pdfs/${record._id}/${uniqueSuffix}-${safeOriginal}`
+      : `presentation-pdfs/${record._id}/${uniqueSuffix}-${safeOriginal}`;
+    const s3UploadId = useS3 ? await createMultipartUpload(objectKey, 'application/pdf') : null;
+
+    await PresentationUploadChunk.create({
+      uploadId,
+      recordId: record._id,
+      uploadedById: req.user._id,
+      fileName: cleanName,
+      fileSize: parsedSize,
+      mimeType: 'application/pdf',
+      totalChunks: parsedChunks,
+      s3UploadId,
+      objectKey,
+      storageProvider: useS3 ? 's3' : 'local',
+      s3Parts: [],
+      chunkIndex: -1,
+    });
+
+    res.status(200).json(new ApiResponse(200, { uploadId }, 'Chunked PDF upload initialized'));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Upload a single binary chunk for an active PDF upload session (streams 6MB pairs directly to S3)
+// @route   POST /api/v1/presentation-records/:id/pdf/chunked/:uploadId/chunk/:chunkIndex
+// @access  Private (DEVELOPER only)
+exports.uploadChunkedPresentationPdfPart = async (req, res, next) => {
+  try {
+    const { id, uploadId, chunkIndex } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return next(new ApiError(400, 'Invalid presentation record ID'));
+    }
+
+    const parsedIdx = Number(chunkIndex);
+    if (!Number.isInteger(parsedIdx) || parsedIdx < 0) {
+      return next(new ApiError(400, 'Invalid chunk index'));
+    }
+
+    if (!req.file || !req.file.buffer) {
+      return next(new ApiError(400, 'Chunk payload is required'));
+    }
+
+    const session = await PresentationUploadChunk.findOne({ uploadId, chunkIndex: -1 }).lean();
+    if (!session || session.recordId.toString() !== id || session.uploadedById.toString() !== req.user._id.toString()) {
+      return next(new ApiError(404, 'Upload session not found or expired'));
+    }
+
+    if (parsedIdx >= session.totalChunks) {
+      return next(new ApiError(400, 'Chunk index exceeds declared totalChunks'));
+    }
+
+    // Validate PDF magic header bytes immediately on the first chunk
+    if (parsedIdx === 0) {
+      const headerSlice = req.file.buffer.slice(0, 5).toString('utf8');
+      if (headerSlice !== '%PDF-') {
+        if (session.storageProvider === 's3' && session.s3UploadId) {
+          abortMultipartUpload(session.objectKey, session.s3UploadId).catch(() => {});
+        }
+        await PresentationUploadChunk.deleteMany({ uploadId }).catch(() => {});
+        return next(new ApiError(400, 'Invalid PDF content. The uploaded file is not a valid PDF document.'));
+      }
+    }
+
+    // Pair 3MB chunks into >= 5MB S3 multipart parts on the fly so large files never wait on one final request
+    if (session.storageProvider === 's3' && session.s3UploadId) {
+      if (parsedIdx % 2 === 1) {
+        const partNumber = Math.floor(parsedIdx / 2) + 1;
+        const alreadyUploaded = (session.s3Parts || []).some((p) => p.PartNumber === partNumber);
+        if (!alreadyUploaded) {
+          const prevChunk = await PresentationUploadChunk.findOne({ uploadId, chunkIndex: parsedIdx - 1 }).lean();
+          if (!prevChunk || !prevChunk.data) {
+            return next(new ApiError(400, `Missing preceding chunk ${parsedIdx - 1}`));
+          }
+          const prevBuf = Buffer.isBuffer(prevChunk.data)
+            ? prevChunk.data
+            : Buffer.from(prevChunk.data.buffer || prevChunk.data);
+          const combinedBuffer = Buffer.concat([prevBuf, req.file.buffer]);
+
+          const partMeta = await uploadMultipartPart(session.objectKey, session.s3UploadId, partNumber, combinedBuffer);
+          await PresentationUploadChunk.updateOne(
+            { uploadId, chunkIndex: -1 },
+            { $push: { s3Parts: partMeta } }
+          );
+          await PresentationUploadChunk.deleteOne({ uploadId, chunkIndex: parsedIdx - 1 });
+        }
+        return res.status(200).json(new ApiResponse(200, { chunkIndex: parsedIdx, partNumber }, 'Chunk uploaded to S3'));
+      }
+    }
+
+    await PresentationUploadChunk.findOneAndUpdate(
+      { uploadId, chunkIndex: parsedIdx },
+      {
+        $set: {
+          recordId: session.recordId,
+          uploadedById: session.uploadedById,
+          chunkIndex: parsedIdx,
+          data: req.file.buffer,
+          createdAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+
+    res.status(200).json(new ApiResponse(200, { chunkIndex: parsedIdx }, 'Chunk uploaded'));
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Complete S3 multipart upload (or assemble local chunks) and attach PDF to record
+// @route   POST /api/v1/presentation-records/:id/pdf/chunked/:uploadId/complete
+// @access  Private (DEVELOPER only)
+exports.completeChunkedPresentationPdf = async (req, res, next) => {
+  const { id, uploadId } = req.params;
+  let session = null;
+  let completedS3 = false;
+  try {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return next(new ApiError(400, 'Invalid presentation record ID'));
+    }
+
+    const record = await PresentationRecord.findById(id);
+    if (!record) {
+      return next(new ApiError(404, 'Presentation record not found'));
+    }
+
+    session = await PresentationUploadChunk.findOne({ uploadId, chunkIndex: -1 }).lean();
+    if (!session || session.recordId.toString() !== id || session.uploadedById.toString() !== req.user._id.toString()) {
+      return next(new ApiError(404, 'Upload session not found or expired'));
+    }
+
+    let result;
+    if (session.storageProvider === 's3' && session.s3UploadId) {
+      const parts = [...(session.s3Parts || [])];
+
+      // Upload final unpaired chunk (when totalChunks is odd) as the last S3 part (allowed < 5MB)
+      if (session.totalChunks % 2 === 1) {
+        const lastIdx = session.totalChunks - 1;
+        const finalPartNum = Math.floor(lastIdx / 2) + 1;
+        if (!parts.some((p) => p.PartNumber === finalPartNum)) {
+          const tailChunk = await PresentationUploadChunk.findOne({ uploadId, chunkIndex: lastIdx }).lean();
+          if (!tailChunk || !tailChunk.data) {
+            return next(new ApiError(400, `Incomplete PDF upload: missing final chunk ${lastIdx}`));
+          }
+          const tailBuf = Buffer.isBuffer(tailChunk.data)
+            ? tailChunk.data
+            : Buffer.from(tailChunk.data.buffer || tailChunk.data);
+          const tailPartMeta = await uploadMultipartPart(session.objectKey, session.s3UploadId, finalPartNum, tailBuf);
+          parts.push(tailPartMeta);
+        }
+      }
+
+      const expectedParts = Math.ceil(session.totalChunks / 2);
+      if (parts.length !== expectedParts) {
+        return next(new ApiError(400, `Incomplete PDF upload: ${parts.length} of ${expectedParts} S3 parts ready`));
+      }
+
+      await completeMultipartUpload(session.objectKey, session.s3UploadId, parts);
+      completedS3 = true;
+
+      result = await finalizeRecordPdfMetadata(req, record, {
+        objectKey: session.objectKey,
+        originalname: session.fileName,
+        mimetype: session.mimeType || 'application/pdf',
+        size: session.fileSize,
+        storageProvider: 's3',
+      });
+    } else {
+      // Local disk fallback (development without S3)
+      const parts = await PresentationUploadChunk.find({
+        uploadId,
+        chunkIndex: { $gte: 0 },
+      })
+        .sort({ chunkIndex: 1 })
+        .lean();
+
+      if (parts.length !== session.totalChunks) {
+        return next(new ApiError(400, `Incomplete PDF upload: received ${parts.length} of ${session.totalChunks} chunks`));
+      }
+
+      const buffers = parts.map((p) => (Buffer.isBuffer(p.data) ? p.data : Buffer.from(p.data.buffer || p.data)));
+      const fullBuffer = Buffer.concat(buffers);
+
+      result = await savePresentationPdfAttachment(req, record, {
+        buffer: fullBuffer,
+        originalname: session.fileName,
+        mimetype: session.mimeType || 'application/pdf',
+        size: fullBuffer.length,
+      });
+    }
+
+    res.status(200).json(
+      new ApiResponse(
+        200,
+        { record: result.record, kpis: result.kpis },
+        result.replaced ? 'PDF attachment replaced successfully' : 'PDF attachment uploaded successfully'
+      )
+    );
+  } catch (err) {
+    if (!completedS3 && session?.storageProvider === 's3' && session?.s3UploadId) {
+      abortMultipartUpload(session.objectKey, session.s3UploadId).catch(() => {});
+    }
+    next(err);
+  } finally {
+    PresentationUploadChunk.deleteMany({ uploadId }).catch((cleanupErr) => {
+      console.error('Chunk cleanup error:', cleanupErr.message);
+    });
+  }
+};
+
+// @desc    Abort an in-progress chunked PDF upload session and clean up S3/DB temp data
+// @route   DELETE /api/v1/presentation-records/:id/pdf/chunked/:uploadId
+// @access  Private (DEVELOPER only)
+exports.abortChunkedPresentationPdf = async (req, res, next) => {
+  try {
+    const { id, uploadId } = req.params;
+    const session = await PresentationUploadChunk.findOne({ uploadId, chunkIndex: -1 }).lean();
+    if (session && session.recordId.toString() === id && session.uploadedById.toString() === req.user._id.toString()) {
+      if (session.storageProvider === 's3' && session.s3UploadId) {
+        await abortMultipartUpload(session.objectKey, session.s3UploadId).catch(() => {});
+      }
+      await PresentationUploadChunk.deleteMany({ uploadId });
+    }
+    res.status(200).json(new ApiResponse(200, { aborted: true }, 'Upload session cleaned up'));
   } catch (err) {
     next(err);
   }

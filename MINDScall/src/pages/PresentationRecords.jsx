@@ -37,7 +37,7 @@ import { formatDisplayDate } from '../components/PresentationRecords/excelMappin
 const BRAND_GREEN = '#2E7D32';
 const BRAND_GREEN_DARK = '#1B5E20';
 const BORDER_COLOR = '#E2E8F0';
-const MAX_PDF_SIZE = 25 * 1024 * 1024;
+const MAX_PDF_SIZE = 200 * 1024 * 1024;
 const MINI_BAR_COLORS = ['#2E7D32', '#388E3C', '#43A047', '#4CAF50', '#66BB6A', '#0F766E'];
 
 const KPICard = ({ title, value, accentColor }) => (
@@ -84,6 +84,7 @@ const PresentationRecords = () => {
     importBatches,
     loading,
     submitting,
+    pdfUploadProgress,
     fetchRecords,
     createRecord,
     updateRecord,
@@ -252,7 +253,7 @@ const PresentationRecords = () => {
       return;
     }
     if (file.size > MAX_PDF_SIZE) {
-      showToast('PDF file size must not exceed 25MB.', 'error');
+      showToast('PDF file size must not exceed 200MB.', 'error');
       return;
     }
 
@@ -698,7 +699,9 @@ const PresentationRecords = () => {
           </Stack>
 
           <Typography variant="body2" sx={{ color: '#64748B', fontWeight: 500 }}>
-            {pagination.total} {pagination.total === 1 ? 'record' : 'records'}
+            {pdfUploadProgress !== null
+              ? `Uploading PDF... ${pdfUploadProgress}%`
+              : `${pagination.total} ${pagination.total === 1 ? 'record' : 'records'}`}
           </Typography>
         </Box>
 
@@ -1271,6 +1274,7 @@ const PresentationRecords = () => {
           onOpenPdf={handleOpenPdf}
           onRequestDelete={(rec) => setDeleteDialogRecord(rec)}
           submitting={submitting}
+          pdfUploadProgress={pdfUploadProgress}
         />
       )}
 
