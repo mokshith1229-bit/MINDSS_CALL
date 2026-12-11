@@ -129,18 +129,17 @@ const Login = () => {
           {/* Logo + Brand */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 5 }}>
             <Box
+              component="img"
+              src={logo}
+              alt="CUBE R&D Projects"
               sx={{
-                width: 44, height: 44, borderRadius: '12px',
-                background: 'rgba(46,125,50,0.18)',
-                border: '1px solid rgba(76,175,80,0.30)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                backdropFilter: 'blur(8px)',
+                width: 44,
+                height: 44,
+                objectFit: 'contain',
+                borderRadius: '10px',
                 flexShrink: 0,
               }}
-            >
-              <Box component="img" src={logo} alt="MINDS"
-                sx={{ width: 28, height: 28, objectFit: 'contain' }} />
-            </Box>
+            />
             <Box>
               <Typography sx={{
                 fontWeight: 900, fontSize: '1.15rem', letterSpacing: '0.1em',

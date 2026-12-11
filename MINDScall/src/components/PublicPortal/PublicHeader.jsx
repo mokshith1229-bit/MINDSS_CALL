@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { key: 'overview', label: 'Overview' },
   { key: 'ideas', label: 'Ideas' },
   { key: 'projects', label: 'R&D Projects' },
-  { key: 'presentations', label: 'Presentations' },
+  { key: 'presentations', label: 'MINDS' },
 ];
 
 const PublicHeader = ({ activeTab, onNavigate }) => {
