@@ -331,7 +331,7 @@ const PreviewDialog = ({ open, onClose, form }) => {
           }}
         >
           <Typography variant="subtitle2" sx={{ color: '#2E7D32', fontWeight: 700 }}>
-            MINDS — Enterprise Innovation Platform · Submission Preview
+            MINDS — Cube R&amp;D Projects · Submission Preview
           </Typography>
           <Typography variant="caption" sx={{ color: '#558B2F' }}>
             Please review your submission carefully before submitting.

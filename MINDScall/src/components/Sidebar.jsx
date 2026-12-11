@@ -191,7 +191,7 @@ const Sidebar = ({ open, onToggle }) => {
                 textOverflow: 'ellipsis',
               }}
             >
-              Enterprise Innovation Platform
+              Cube R&amp;D Projects
             </Typography>
           </Box>
         </Box>
